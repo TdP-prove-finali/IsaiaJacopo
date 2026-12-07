@@ -1,0 +1,60 @@
+VENCO TRASPORTI - LIBRERIE UTILIZZATE
+
+Ho cercato di usare solo librerie viste a lezione o comunque molto semplici. Le librerie esterne sono
+quelle del file Requirements.txt. Le altre fanno parte di Python e non
+serve installarle.
+
+===========================================================================================
+1. FLET (flet ~= 0.22)  -  interfaccia grafica
+===========================================================================================
+Dove: main.py, UI/view.py, UI/controller.py
+Perche': e' la libreria usata nel corso, quindi la struttura
+View/Controller l'ho presa direttamente da li'.
+Icone: non ho usato immagini o file esterni, Flet ha gia' dentro tutte le icone di Material Design di
+Google.
+
+===========================================================================================
+2. NETWORKX (networkx ~= 3.2)  -  grafo e cammini minimi
+===========================================================================================
+Dove: model/model.py
+Perche': il cuore del progetto e' un grafo pesato (nodi = deposito e punti di consegna, archi = strade
+con peso in km). NetworkX e' la libreria vista nelle lezioni sui grafi.
+
+===========================================================================================
+3. MYSQL CONNECTOR (mysql-connector-python ~= 8.3)  -  database
+===========================================================================================
+Dove: database/DB_connect.py, database/DAO.py
+Perche': il database e' MySQL come nel corso.
+
+===========================================================================================
+4. FPDF2 (fpdf2 ~= 2.8)  -  stampa del giro in PDF
+===========================================================================================
+Dove: UI/pdf_giro.py
+Perche': serviva un foglio da dare all'autista con le fermate numerate in ordine. fpdf2 e' piccola, si
+usa in Python puro.
+
+===========================================================================================
+5. LIBRERIE STANDARD DI PYTHON
+===========================================================================================
+urllib.request, urllib.parse e json (model/geocoder.py, model/prezzo_gasolio.py, model/giro_salvato.py)
+  Per chiamare due servizi web senza installare altre librerie (come requests):
+  - Nominatim di OpenStreetMap, che dato un indirizzo restituisce latitudine e longitudine;
+  - Osservaprezzi carburanti del Ministero, per il prezzo medio del gasolio in Piemonte.
+  urlencode serve anche a costruire i link di Google Maps con le fermate.
+  Stack Overflow:
+    - Come codificare i parametri di un URL in Python:
+      https://stackoverflow.com/questions/5607551/how-to-urlencode-a-querystring-in-python
+    - Differenze fra urllib, urllib2, urllib3 e requests (perche' basta urllib):
+      https://stackoverflow.com/questions/2018026/what-are-the-differences-between-the-urllib-urllib2-urllib3-and-requests-modul
+    - Quante richieste si possono fare a Nominatim (per questo aspetto 1 secondo fra una e l'altra):
+      https://stackoverflow.com/questions/33935119/how-many-calls-i-can-make-to-osms-nominatim-instance
+    - Nominatim richiede uno User-Agent che identifichi l'applicazione:
+      https://stackoverflow.com/questions/63231855/violation-user-agent-nominatim-python-gis
+
+===========================================================================================
+6. SERVIZI ESTERNI (NON LIBRERIE) CHE IL PROGRAMMA USA
+===========================================================================================
+Google Maps (link con api=1, origin, destination e waypoints): non uso nessuna API a pagamento, creo solo
+il link e lo apre il telefono. Google accetta al massimo 9 fermate intermedie per link, per questo i giri
+lunghi sono divisi in piu' parti.
+

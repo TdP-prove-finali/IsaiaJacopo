@@ -1,0 +1,80 @@
+VENCO TRASPORTI - PERCHE' IL PROGRAMMA E' STRUTTURATO COSI'
+
+===========================================================================================
+1. IL PROBLEMA DI PARTENZA: LE BOLLE IN ORDINE CASUALE
+===========================================================================================
+Il gestionale aziendale con cui arrivano gli ordini stampa le bolle di consegna in ordine casuale: non
+segue la posizione dei clienti ne' la strada che fara' il furgone. Fino a oggi quindi serviva un operatore
+che ogni mattina prendesse le bolle di ogni giro e le rimettesse in ordine a mano, basandosi sulla sua
+conoscenza delle zone.
+
+Il primo obiettivo del programma e' quindi sostituire questo passaggio manuale: si incollano gli indirizzi
+cosi' come escono dal gestionale (uno per riga, con il comune) e il software restituisce l'ordine delle
+consegne.
+===========================================================================================
+2. UNA VOLTA CHE L'ORDINE LO FA IL SOFTWARE, SI PUO' OTTIMIZZARE CARICO E CONSUMI
+===========================================================================================
+Quando i km del giro li calcola il programma e non piu' una persona, diventa possibile fare un passo in
+piu': scegliere anche il furgone giusto. Per questo serve la parte di gestione della flotta con il
+database MySQL:
+  - DISPONIBILITA': un furgone in officina (guasto aperto) o con revisione, assicurazione o tagliando
+    scaduti non deve essere proposto. Per questo ci sono le tabelle guasti e scadenze e la funzione
+    getStatoFlotta.
+  - CARICO: ogni furgone ha una portata in kg; se il giro e' pesante (o lo stimo con numero di
+    consegne x peso medio) escludo i mezzi che non ce la fanno.
+  - CONSUMI: dai rifornimenti calcolo il consumo medio reale di ogni mezzo e, con il prezzo del gasolio
+    del giorno, il costo carburante di quel giro su quel furgone. Cosi' con un carico leggero vince il
+    furgone che consuma meno, con un carico pesante il furgone capiente che consuma meno.
+  - TUTTA LA GIORNATA: scegliere il furgone migliore giro per giro non da' il risultato migliore per
+    l'azienda, quindi "Assegna furgoni del giorno" considera tutti i giri insieme con un algoritmo
+    ricorsivo e minimizza il costo totale.
+I costi operativi (carburante, scadenze, guasti, costo al km) servono anche alla direzione per capire quali
+mezzi convengono e quali costano troppo.
+
+===========================================================================================
+3. AVENDO GIA' TUTTO ONLINE, CONDIVIDERE IL PERCORSO CON GOOGLE MAPS
+===========================================================================================
+Per trovare le coordinate il programma usa gia' internet (OpenStreetMap) e ha gia' tutti gli indirizzi in
+ordine. A quel punto e' naturale non fermarsi alla lista stampata: i nostri furgoni hanno Android Auto,
+quindi l'autista collega il telefono e usa Google Maps sullo schermo del furgone.
+Per questo nella schermata dei giri salvati il programma genera i link di Google Maps con tutte le
+fermate gia' nell'ordine giusto:
+  - il link parte dalla posizione attuale, cosi' funziona ovunque si trovi il furgone;
+  - Google Maps accetta al massimo 9 fermate intermedie per link, quindi i giri lunghi vengono divisi in
+    parti consecutive (ogni parte riparte dall'ultima fermata della precedente);
+  - c'e' "Copia tutti i link" per incollarli in un messaggio da mandare all'autista.
+
+
+===========================================================================================
+4. COME CALCOLO LE DISTANZE: DIJKSTRA SU UN GRAFO "SEMPLIFICATO"
+===========================================================================================
+Le distanze tra le fermate le calcolo con un grafo pesato di NetworkX e l'algoritmo di Dijkstra
+(nx.single_source_dijkstra_path_length), come visto a lezione. Il grafo e' fatto in due parti:
+  - GRAFO BASE: nel database ci sono la tabella punti_consegna (il deposito di Settimo e alcuni punti
+    fissi nelle zone servite) e la tabella strade, con la distanza in km tra punti vicini. Questi archi
+    sono i "collegamenti" principali della rete.
+  - NUOVI INDIRIZZI: gli indirizzi scritti dall'operatore non sono nel database, quindi li trovo con
+    OpenStreetMap (latitudine e longitudine) e li collego al grafo. Ogni nuovo indirizzo viene collegato
+    ai 4 nodi piu' vicini e anche al nodo piu' vicino del grafo base (cosi' il grafo resta connesso anche
+    se metto indirizzi lontani, ad esempio a Catania).
+
+Il peso di questi nuovi archi NON e' la strada vera: e' la distanza in linea d'aria tra le due coordinate
+(formula dell'emisenoverso / haversine, che tiene conto che la Terra e' una sfera) moltiplicata per 1,3.
+Il 30% in piu' serve a tenere conto che la strada non e' mai dritta: curve, sensi unici, rotonde.
+In letteratura questo numero si chiama "fattore di tortuosita'" (detour index) e per le strade di
+solito sta tra 1,2 e 1,4: ho preso 1,3 come valore medio.
+
+Perche' ho fatto questa semplificazione:
+  - per avere le distanze stradali vere servirebbe un servizio di routing (Google Directions, OSRM...)
+    che e' a pagamento o ha limiti di richieste, e con 15 fermate servirebbero 15x15 = 225 distanze
+    per ogni giro;
+  - all'ottimizzazione non serve il km esatto, serve sapere quale fermata e' piu' vicina a quale: se
+    tutte le distanze sono "sbagliate" dello stesso fattore, l'ordine migliore resta lo stesso;
+  - il percorso vero lo calcola comunque Google Maps sul telefono dell'autista, il programma decide solo
+    l'ordine delle fermate.
+
+Limiti:
+  - i km mostrati sono una stima, possono differire da quelli reali (soprattutto in montagna o dove c'e'
+    un fiume con pochi ponti, dove la strada e' molto piu' lunga della linea d'aria);
+  - non considero il traffico ne' gli orari di consegna. Nel database la tabella strade ha anche la
+    colonna tempo_min, ma per ora il programma non la usa: ottimizzo solo sui km.
